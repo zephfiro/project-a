@@ -2,6 +2,7 @@ extends SubViewportContainer
 const Visual = preload("res://components/visual_component.gd")
 const Motion = preload("res://components/animation_component.gd")
 const Director = preload("res://components/camera_director_component.gd")
+const Projectile = preload("res://components/projectile_component.gd")
 var world: Node3D
 var camera
 var models: Dictionary = {}
@@ -27,6 +28,15 @@ func setup(allies: Array, enemies: Array) -> void:
 	floor_mesh.material_override = mat
 	floor_mesh.position.y = -0.2
 	world.add_child(floor_mesh)
+	for i in range(12):
+		var rock := MeshInstance3D.new()
+		var shape := PrismMesh.new()
+		rock.mesh = shape
+		rock.material_override = mat
+		var angle := i*TAU/12.0
+		rock.position = Vector3(cos(angle)*4.6,0.4,sin(angle)*4.6)
+		rock.scale = Vector3(0.4,1.4,0.5)
+		world.add_child(rock)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-55,-35,0)
 	light.light_energy = 1.5
@@ -60,10 +70,14 @@ func spawn(unit, pos: Vector3, tint: Color, kind: int) -> void:
 func sync() -> void:
 	for unit in models:
 		models[unit][1].update_hp(str(unit.name),unit.life.hp)
-func attack(source, target) -> void:
+func attack(source, target, element: String = "") -> void:
 	var a: Array = models[source]
 	var b: Array = models[target]
 	a[2].pulse(a[1],b[0].position-a[0].position)
-	camera.focus(b[0].position,0.9)
+	var shot = Projectile.new()
+	world.add_child(shot)
+	var tint: Color = {"laser":Color.CYAN,"voltagem":Color.YELLOW,"esporo":Color.GREEN}.get(element,Color.ORANGE)
+	shot.launch(a[0].position+Vector3.UP,b[0].position+Vector3.UP,tint)
+	camera.focus((a[0].position+b[0].position)*0.5,1.0)
 func focus(unit) -> void:
 	camera.focus(models[unit][0].position,0.9)

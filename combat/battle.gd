@@ -2,6 +2,9 @@ extends Control
 const Unit = preload("res://combat/combatant.gd")
 const Arena = preload("res://combat/arena_view.gd")
 var arena
+const Voltage = preload("res://components/voltage_component.gd")
+var voltage = Voltage.new()
+var busy: bool = false
 var allies: Array = []
 var enemies: Array = []
 var cursor: int = 0
@@ -14,6 +17,7 @@ var log_label: RichTextLabel
 var controls: VBoxContainer
 var state_label: Label
 func _ready() -> void:
+	add_child(voltage)
 	panel = VBoxContainer.new()
 	add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -64,12 +68,17 @@ func refresh() -> void:
 	for u in allies + enemies:
 		lines.append("%s: %d HP" % [u.name,u.life.hp])
 	state_label.text = "Rodada %d | %s\n%s" % [round_number, str(actor.name) if is_instance_valid(actor) else "", "  |  ".join(lines)]
+	state_label.text += "\nVoltagem biológica: %d%%" % voltage.value
 	if finished:
 		button("Reiniciar", func(): get_tree().reload_current_scene())
 		return
 	for target in living(enemies):
 		button("Ataque básico > " + str(target.name), strike.bind(target,"",20))
 		button(actor.actions.element + " > " + str(target.name), strike.bind(target,actor.actions.element,30))
+		if voltage.value >= 40:
+			button("EX > " + str(target.name), ex_attack.bind(target))
+	if voltage.value >= 100:
+		button("Protocolo de Colapso", collapse)
 	button("Defender", defend)
 	if bonus:
 		for ally in living(allies):
@@ -81,11 +90,18 @@ func button(label: String, callback: Callable) -> void:
 	b.pressed.connect(callback)
 	controls.add_child(b)
 func strike(target, element: String, base: int) -> void:
-	arena.attack(actor,target)
+	if busy: return
+	busy = true
+	controls.hide()
+	arena.attack(actor,target,element)
+	await get_tree().create_timer(0.55).timeout
+	busy = false
+	controls.show()
 	var weak: bool = target.affinity.multiplier(element) > 1.0
 	var damage: int = roundi(base * target.affinity.multiplier(element))
 	if target.status.glitch == "laser": damage += 10
 	say("%s > %s: %d dano" % [actor.name,target.name,target.life.hit(damage)])
+	voltage.gain(20 if weak else 10)
 	if weak:
 		target.status.apply(element)
 		say("Glitch: " + element)
@@ -96,6 +112,21 @@ func strike(target, element: String, base: int) -> void:
 		refresh()
 	else:
 		advance()
+func ex_attack(target) -> void:
+	if not busy and voltage.spend(40):
+		strike(target,actor.actions.element,60)
+func collapse() -> void:
+	if busy or not voltage.spend(100): return
+	busy = true
+	controls.hide()
+	for target in living(enemies):
+		arena.attack(actor,target,"laser")
+		await get_tree().create_timer(0.55).timeout
+		say("Colapso: %s recebe %d dano" % [target.name,target.life.hit(70)])
+		arena.sync()
+	busy = false
+	controls.show()
+	if not check_end(): advance()
 func transfer(ally) -> void:
 	say("Bio-Sync: %s > %s" % [actor.name,ally.name])
 	actor = ally
@@ -109,6 +140,7 @@ func advance() -> void:
 	cursor += 1
 	begin_turn()
 func enemy_phase() -> void:
+	controls.hide()
 	for enemy in living(enemies):
 		var effect: String = enemy.status.glitch
 		enemy.status.glitch = ""
@@ -118,14 +150,17 @@ func enemy_phase() -> void:
 		if enemy.life.hp <= 0 or effect == "voltagem": continue
 		var target = living(allies)[0]
 		arena.attack(enemy,target)
+		await get_tree().create_timer(0.55).timeout
 		say("%s > %s: %d dano" % [enemy.name,target.name,target.life.hit(18)])
 		if check_end(): return
+	controls.show()
 	round_number += 1
 	cursor = 0
 	for ally in allies: ally.actions.extra_used = false
 	begin_turn()
 func check_end() -> bool:
 	if living(allies).is_empty() or living(enemies).is_empty():
+		controls.show()
 		finished = true
 		say("Derrota" if living(allies).is_empty() else "Vitória! +20 sucata")
 		refresh()
