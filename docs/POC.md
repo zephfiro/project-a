@@ -1,0 +1,2 @@
+# Combat POC
+Open project.godot and press F6 on combat/battle.tscn or F5. Select an attack and target, defend, or transfer a bonus action with Bio-Sync. Weakness grants 50% bonus damage and one extra action per actor per round. Voltage skips an enemy action; spores deal 10 damage at enemy phase. Laser vulnerability support exists but no enemy has that weakness yet. Values and names are provisional. Biological Voltage, EX, Collapse Protocol, inventory and exploration are deferred. No engine execution was performed during authoring.
