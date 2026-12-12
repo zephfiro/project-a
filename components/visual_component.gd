@@ -11,6 +11,17 @@ func part(mesh: Mesh, pos: Vector3, size: Vector3, tint: Color) -> MeshInstance3
 	add_child(m)
 	return m
 func setup(label: String, tint: Color, kind: int) -> void:
+	var sprite_path := "res://assets/sprites/%s.png" % label.to_lower()
+	if ResourceLoader.exists(sprite_path):
+		var sprite := Sprite3D.new()
+		sprite.texture = load(sprite_path) as Texture2D
+		sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		sprite.pixel_size = 1.8 / float(sprite.texture.get_height())
+		sprite.position.y = 0.9
+		add_child(sprite)
+		create_tag(label)
+		return
 	var dark := Color("#263343")
 	if label == "Mycel":
 		part(CapsuleMesh.new(),Vector3(0,0.65,0),Vector3(0.65,0.85,0.65),Color("#e5d5b0"))
@@ -38,6 +49,8 @@ func setup(label: String, tint: Color, kind: int) -> void:
 		for x in [-0.55,0.55]:
 			part(BoxMesh.new(),Vector3(x,0.55,0),Vector3(0.25,0.9,0.3),dark)
 		part(BoxMesh.new(),Vector3(0,1.3,0.3),Vector3(0.45,0.08,0.08),Color("#ff384c"))
+	create_tag(label)
+func create_tag(label: String) -> void:
 	tag = Label3D.new()
 	tag.position.y = 2.15
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
