@@ -1,5 +1,7 @@
 extends Control
 const Unit = preload("res://combat/combatant.gd")
+const Arena = preload("res://combat/arena_view.gd")
+var arena
 var allies: Array = []
 var enemies: Array = []
 var cursor: int = 0
@@ -20,13 +22,17 @@ func _ready() -> void:
 	controls = VBoxContainer.new()
 	panel.add_child(controls)
 	log_label = RichTextLabel.new()
-	log_label.custom_minimum_size.y = 200
-	log_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	log_label.custom_minimum_size.y = 80
+	log_label.size_flags_vertical = Control.SIZE_FILL
 	panel.add_child(log_label)
 	for spec in [["Valery","laser",""],["Bastet","voltagem",""],["Mycel","esporo",""]]:
 		allies.append(make_unit(spec))
 	for spec in [["Drone","laser","voltagem"],["Sentinela","laser","esporo"]]:
 		enemies.append(make_unit(spec))
+	arena = Arena.new()
+	panel.add_child(arena)
+	panel.move_child(arena,1)
+	arena.setup(allies,enemies)
 	begin_turn()
 func make_unit(spec: Array):
 	var unit = Unit.new()
@@ -50,6 +56,7 @@ func begin_turn() -> void:
 	bonus = false
 	refresh()
 func refresh() -> void:
+	arena.sync()
 	for child in controls.get_children():
 		controls.remove_child(child)
 		child.queue_free()
@@ -66,7 +73,7 @@ func refresh() -> void:
 	button("Defender", defend)
 	if bonus:
 		for ally in living(allies):
-			if ally != actor:
+			if ally != actor and not ally.actions.extra_used:
 				button("Bio-Sync > " + str(ally.name), transfer.bind(ally))
 func button(label: String, callback: Callable) -> void:
 	var b := Button.new()
@@ -74,6 +81,7 @@ func button(label: String, callback: Callable) -> void:
 	b.pressed.connect(callback)
 	controls.add_child(b)
 func strike(target, element: String, base: int) -> void:
+	arena.attack(actor,target)
 	var weak: bool = target.affinity.multiplier(element) > 1.0
 	var damage: int = roundi(base * target.affinity.multiplier(element))
 	if target.status.glitch == "laser": damage += 10
@@ -91,6 +99,7 @@ func strike(target, element: String, base: int) -> void:
 func transfer(ally) -> void:
 	say("Bio-Sync: %s > %s" % [actor.name,ally.name])
 	actor = ally
+	arena.focus(ally)
 	refresh()
 func defend() -> void:
 	actor.life.guarding = true
@@ -108,6 +117,7 @@ func enemy_phase() -> void:
 		if check_end(): return
 		if enemy.life.hp <= 0 or effect == "voltagem": continue
 		var target = living(allies)[0]
+		arena.attack(enemy,target)
 		say("%s > %s: %d dano" % [enemy.name,target.name,target.life.hit(18)])
 		if check_end(): return
 	round_number += 1
